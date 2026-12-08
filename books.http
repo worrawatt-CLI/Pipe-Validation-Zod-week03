@@ -1,0 +1,258 @@
+@baseUrl = http://localhost:3000
+@host = http://localhost:3000/v1
+
+### =========================================================
+### Demo (ไม่ระบุเวอร์ชัน)
+### =========================================================
+
+### ตรวจสอบชนิดข้อมูลที่อ่านจาก Param, Query และ Headers (คาดหวัง 200)
+GET {{baseUrl}}/demo/types/42?page=2
+Accept-Language: th-TH
+
+### =========================================================
+### Books (/v1/books — ตอนที่ 5)
+### =========================================================
+
+### อ่านรายการหนังสือหน้าแรก หน้าละ 3 รายการ (คาดหวัง 200)
+GET {{host}}/books?page=1&limit=3
+
+### ค้นหาหนังสือจากคำสำคัญ (คาดหวัง 200)
+GET {{host}}/books/search?q=ฐานข้อมูล
+
+### อ่านหนังสือรายตัว รหัส 3 (คาดหวัง 200)
+GET {{host}}/books/3
+
+### สร้างหนังสือใหม่โดยแอบส่ง id และ isVerified (คาดหวัง 201 — Zod ตัดคีย์ส่วนเกินออก ได้ id: 11)
+POST {{host}}/books
+Content-Type: application/json
+
+{
+  "id": 1,
+  "title": "วิศวกรรมซอฟต์แวร์",
+  "author": "สิรินทร์ ใจงาม",
+  "category": "programming",
+  "price": 440,
+  "year": 2567,
+  "isVerified": true
+}
+
+### แก้ราคาหนังสือเล่มที่ 3 (คาดหวัง 200)
+PATCH {{host}}/books/3
+Content-Type: application/json
+
+{ "price": 350 }
+
+### ลบหนังสือเล่มที่ 11 (คาดหวัง 204)
+DELETE {{host}}/books/11
+
+### [ส่งข้อมูลผิด 1] page=0 (คาดหวัง 400 พร้อม errors ระบุ field: page)
+GET {{host}}/books?page=0
+
+### [ส่งข้อมูลผิด 2] limit=100 (คาดหวัง 400 พร้อม errors ระบุ field: limit)
+GET {{host}}/books?limit=100
+
+### [ส่งข้อมูลผิด 3] category ไม่อยู่ในรายการที่กำหนด (คาดหวัง 400 พร้อม errors ระบุ field: category)
+GET {{host}}/books?category=unknown
+
+### [ส่งข้อมูลผิด 4] ค้นหาด้วย q เป็นค่าว่าง (คาดหวัง 400 หลัง trim())
+GET {{host}}/books/search?q=
+
+### [ส่งข้อมูลผิด 5] ไม่ส่ง title และส่ง price ติดลบ (คาดหวัง 400 พร้อม errors 2 รายการ)
+POST {{host}}/books
+Content-Type: application/json
+
+{
+  "author": "ผู้ทดสอบ",
+  "category": "programming",
+  "price": -50,
+  "year": 2567
+}
+
+### [ส่งข้อมูลผิด 6] PATCH ด้วย Body ว่าง {} (คาดหวัง 400)
+PATCH {{host}}/books/3
+Content-Type: application/json
+
+{}
+
+### [ส่งข้อมูลผิด 7] PATCH โดยส่งคีย์ต้องห้าม { "id": 99 } (คาดหวัง 400 พร้อม errors 2 รายการ)
+PATCH {{host}}/books/3
+Content-Type: application/json
+
+{ "id": 99 }
+
+### [ส่งข้อมูลผิด 8] id ไม่ใช่ตัวเลข — จาก ParseIntPipe (คาดหวัง 400 ไม่มี errors)
+GET {{host}}/books/abc
+
+### [ส่งข้อมูลผิด 9] ไม่พบหนังสือรหัส 99 (คาดหวัง 404)
+GET {{host}}/books/99
+
+### =========================================================
+### โจทย์ที่ 1: Equipments (/v1/equipments)
+### =========================================================
+
+### อ่านรายการอุปกรณ์ทั้งหมด (คาดหวัง 200)
+GET {{host}}/equipments?page=1&limit=5
+
+### กรองอุปกรณ์ด้วย type และ status พร้อมกัน (คาดหวัง 200)
+GET {{host}}/equipments?type=laptop&status=available
+
+### ค้นหาอุปกรณ์จากชื่อ (คาดหวัง 200)
+GET {{host}}/equipments/search?q=macbook
+
+### อ่านอุปกรณ์รายตัว รหัส 1 (คาดหวัง 200)
+GET {{host}}/equipments/1
+
+### เพิ่มอุปกรณ์ใหม่ (คาดหวัง 201)
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "Logitech Brio 4K",
+  "type": "camera",
+  "status": "available",
+  "pricePerDay": 350,
+  "year": 2567
+}
+
+### แก้ไขอุปกรณ์รหัส 11 เป็น repair พร้อม pricePerDay=0 (คาดหวัง 200)
+PATCH {{host}}/equipments/11
+Content-Type: application/json
+
+{ "status": "repair", "pricePerDay": 0 }
+
+### ลบอุปกรณ์รหัส 11 (คาดหวัง 204)
+DELETE {{host}}/equipments/11
+
+### [ส่งข้อมูลผิด] อุปกรณ์ status='repair' แต่ตั้ง pricePerDay > 0 (คาดหวัง 400 จาก .refine)
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "Broken Camera",
+  "type": "camera",
+  "status": "repair",
+  "pricePerDay": 500,
+  "year": 2567
+}
+
+### [ส่งข้อมูลผิด] แก้ไขอุปกรณ์ด้วย Body ว่าง {} (คาดหวัง 400)
+PATCH {{host}}/equipments/1
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### โจทย์ที่ 2: Menus (/v1/menus)
+### =========================================================
+
+### อ่านรายการอาหารทั้งหมด (คาดหวัง 200)
+GET {{host}}/menus?page=1&limit=5
+
+### กรองอาหารด้วย shop และ maxPrice พร้อมกัน (คาดหวัง 200)
+GET {{host}}/menus?shop=ครัวป้าแจ๋ว&maxPrice=60
+
+### ค้นหาอาหารจากชื่ออาหารหรือชื่อร้าน (คาดหวัง 200)
+GET {{host}}/menus/search?q=กะเพรา
+
+### อ่านอาหารรายตัว รหัส 1 (คาดหวัง 200)
+GET {{host}}/menus/1
+
+### เพิ่มเมนูใหม่ (คาดหวัง 201)
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "ข้าวหมูกรอบคั่วพริกเกลือ",
+  "shop": "ครัวป้าแจ๋ว",
+  "category": "rice",
+  "price": 65,
+  "spicyLevel": 3
+}
+
+### แก้ไขราคาเมนูรหัส 11 (คาดหวัง 200)
+PATCH {{host}}/menus/11
+Content-Type: application/json
+
+{ "price": 70 }
+
+### ลบเมนูรหัส 11 (คาดหวัง 204)
+DELETE {{host}}/menus/11
+
+### [ส่งข้อมูลผิด] category='drink' แต่ spicyLevel > 0 (คาดหวัง 400 จาก .refine)
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "ชาเย็นเผ็ดมาก",
+  "shop": "มุมกาแฟสด",
+  "category": "drink",
+  "price": 35,
+  "spicyLevel": 3
+}
+
+### [ส่งข้อมูลผิด] maxPrice ติดลบ (คาดหวัง 400)
+GET {{host}}/menus?maxPrice=-10
+
+### =========================================================
+### โจทย์ที่ 3: Bookings (/v1/bookings)
+### =========================================================
+
+### อ่านรายการจองห้องประชุมทั้งหมด (คาดหวัง 200)
+GET {{host}}/bookings?page=1&limit=5
+
+### กรองการจองด้วย room และ date พร้อมกัน (คาดหวัง 200)
+GET {{host}}/bookings?room=R301&date=2026-12-01
+
+### ค้นหาการจองจากชื่อผู้จอง (คาดหวัง 200)
+GET {{host}}/bookings/search?q=alice
+
+### อ่านการจองรายตัว รหัส 1 (คาดหวัง 200)
+GET {{host}}/bookings/1
+
+### สร้างการจองใหม่ (คาดหวัง 201)
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "สมชาย ใจดี",
+  "date": "2026-12-10",
+  "startHour": 10,
+  "hours": 2
+}
+
+### แก้ไขจำนวนชั่วโมงของการจองรหัส 11 (คาดหวัง 200)
+PATCH {{host}}/bookings/11
+Content-Type: application/json
+
+{ "hours": 3 }
+
+### ลบการจองรหัส 11 (คาดหวัง 204)
+DELETE {{host}}/bookings/11
+
+### [ส่งข้อมูลผิด] วันที่ไม่มีอยู่จริงในปฏิทิน 2026-02-31 (คาดหวัง 400)
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R301",
+  "bookedBy": "สมชาย ใจดี",
+  "date": "2026-02-31",
+  "startHour": 10,
+  "hours": 2
+}
+
+### [ส่งข้อมูลผิด] เวลาสิ้นสุดการจองเกิน 20 นาฬิกา (18 + 3 = 21) (คาดหวัง 400 จาก .refine)
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R301",
+  "bookedBy": "สมชาย ใจดี",
+  "date": "2026-12-10",
+  "startHour": 18,
+  "hours": 3
+}
+
+### [ส่งข้อมูลผิด] ตัวกรอง date ผิดรูปแบบใน Query String (คาดหวัง 400)
+GET {{host}}/bookings?date=2026-02-31
